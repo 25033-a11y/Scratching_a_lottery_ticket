@@ -1,0 +1,252 @@
+
+<style>
+  .lottery-wrap {
+    display:flex;flex-direction:column;align-items:center;
+    padding:2rem 1rem;min-height:100vh;
+    background:linear-gradient(135deg,#1a0533 0%,#2d0a5e 50%,#1a0533 100%);
+    font-family:var(--font-sans);
+  }
+  .title-area{text-align:center;margin-bottom:1.5rem;}
+  .title-area h1{font-size:2rem;font-weight:700;color:#ffd700;margin:0 0 .25rem;text-shadow:0 0 20px #ffd70088;letter-spacing:2px;}
+  .title-area p{color:#c9a8ff;font-size:.85rem;margin:0;}
+  .ticket{background:linear-gradient(145deg,#fff9e6,#fff3cc);border-radius:20px;padding:1.5rem;box-shadow:0 8px 40px #0008,0 0 0 3px #ffd700,0 0 0 6px #b8860b;width:420px;}
+  .ticket-header{text-align:center;background:linear-gradient(90deg,#7b2ff7,#e040fb);border-radius:10px;padding:.5rem 1rem;margin-bottom:1.2rem;color:#fff;font-weight:700;font-size:1rem;letter-spacing:1px;}
+  .main-area{display:flex;gap:12px;align-items:center;margin-bottom:1rem;}
+  .slots-block{flex:1;display:flex;flex-direction:column;gap:10px;}
+  .top-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .bottom-row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  .bonus-block{display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .bonus-label-text{font-size:11px;font-weight:700;color:#9040c0;background:#f0d0ff;border-radius:20px;padding:2px 10px;white-space:nowrap;}
+  .slot-wrap{position:relative;border-radius:10px;overflow:hidden;}
+  .slot-label{position:absolute;top:3px;left:0;right:0;text-align:center;font-size:10px;color:#999;z-index:2;pointer-events:none;}
+  .slot-inner{width:100%;height:80px;display:flex;align-items:center;justify-content:center;font-size:2.1rem;background:#fff8dc;border:2px solid #e8d080;border-radius:10px;user-select:none;padding-top:14px;transition:border-color .3s,box-shadow .3s;}
+  .slot-inner.matched{border-color:#ffd700;animation:glow .6s ease infinite alternate;}
+  @keyframes glow{from{box-shadow:0 0 6px #ffd70066;}to{box-shadow:0 0 20px #ffd700cc;}}
+  .bonus-wrap{position:relative;border-radius:12px;overflow:hidden;}
+  .bonus-inner{width:90px;height:90px;display:flex;align-items:center;justify-content:center;font-size:2.4rem;background:#fff0ff;border:2px solid #d080f0;border-radius:12px;user-select:none;}
+  .bonus-inner.matched{border-color:#ffd700;animation:glow .6s ease infinite alternate;}
+  .scratch-layer{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:8px;touch-action:none;cursor:none;}
+  .progress-area{text-align:center;margin-bottom:.5rem;font-size:.8rem;color:#888;}
+  .result-msg{text-align:center;font-size:1.1rem;font-weight:700;min-height:1.8rem;border-radius:10px;padding:.3rem 1rem;margin-bottom:.5rem;}
+  .result-msg.win{background:#ffd700;color:#3a1a00;font-size:1.3rem;animation:pulse .5s ease infinite alternate;}
+  .result-msg.lose{background:#eee;color:#888;}
+  @keyframes pulse{from{transform:scale(1);}to{transform:scale(1.05);}}
+  .btn-row{display:flex;justify-content:center;gap:10px;}
+  .reveal-btn,.reset-btn{border:none;border-radius:30px;padding:.6rem 1.4rem;font-size:.9rem;font-weight:700;cursor:pointer;transition:transform .1s;}
+  .reveal-btn{background:linear-gradient(135deg,#ffd700,#ffa500);color:#3a1a00;}
+  .reset-btn{background:linear-gradient(135deg,#7b2ff7,#e040fb);color:#fff;}
+  .reveal-btn:hover,.reset-btn:hover{transform:scale(1.05);}
+  .reveal-btn:active,.reset-btn:active{transform:scale(.97);}
+  #coinCursor{position:fixed;width:38px;height:38px;pointer-events:none;z-index:99999;transform:translate(-50%,-50%);display:none;}
+  canvas#fireworks{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:9999;display:none;}
+</style>
+
+<div class="lottery-wrap">
+  <div class="title-area">
+    <h1>🎰 행운의 복권</h1>
+    <p>동전으로 긁어보세요! 같은 이모지 3개면 즉시 당첨! (보너스 포함)</p>
+  </div>
+  <div class="ticket">
+    <div class="ticket-header">✨ LUCKY SCRATCH ✨</div>
+    <div class="main-area">
+      <div class="slots-block">
+        <div class="top-row" id="topRow"></div>
+        <div class="bottom-row" id="bottomRow"></div>
+      </div>
+      <div class="bonus-block">
+        <div class="bonus-label-text">⭐ 보너스</div>
+        <div class="bonus-wrap" id="bonusWrap">
+          <div class="bonus-inner" id="bonusEmoji"></div>
+        </div>
+      </div>
+    </div>
+    <div class="progress-area" id="progressText">슬롯을 긁어보세요 (0 / 6)</div>
+    <div class="result-msg" id="resultMsg"></div>
+    <div class="btn-row">
+      <button class="reveal-btn" onclick="revealAll()">전체 공개</button>
+      <button class="reset-btn" onclick="resetGame()">🔄 다시하기</button>
+    </div>
+  </div>
+</div>
+
+<svg id="coinCursor" viewBox="0 0 38 38" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="19" cy="20.5" r="16" fill="#8a6000"/>
+  <circle cx="19" cy="19" r="16" fill="#f0c000"/>
+  <circle cx="19" cy="19" r="16" fill="url(#cgrad)"/>
+  <circle cx="19" cy="19" r="12" fill="none" stroke="#c8960a" stroke-width="1.2" opacity="0.7"/>
+  <text x="19" y="24" text-anchor="middle" font-size="13" font-weight="900" fill="#7a5000" font-family="sans-serif">₩</text>
+  <ellipse cx="13.5" cy="12.5" rx="4.5" ry="2.5" fill="white" opacity="0.38" transform="rotate(-25,13.5,12.5)"/>
+  <defs>
+    <radialGradient id="cgrad" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fff5a0"/>
+      <stop offset="45%" stop-color="#f0c000"/>
+      <stop offset="100%" stop-color="#b07800"/>
+    </radialGradient>
+  </defs>
+</svg>
+
+<canvas id="fireworks"></canvas>
+
+<script>
+const EMOJIS=['🍎','🍓','🍊','🍉','🍑','🥝'];
+let slots=[],scratched=[],winTriggered=false;
+let fwRunning=false,fwAnim=null,particles=[];
+const SCRATCH_R=16; // 기존 20 → 16 (약 10% 감소, 면적 기준)
+
+const coin=document.getElementById('coinCursor');
+document.addEventListener('mousemove',e=>{
+  coin.style.left=e.clientX+'px';
+  coin.style.top=e.clientY+'px';
+});
+
+function showCoin(v){coin.style.display=v?'block':'none';}
+function rnd(){return EMOJIS[Math.floor(Math.random()*EMOJIS.length)];}
+
+function generateSlots(){
+  let all=Array.from({length:6},rnd);
+  if(Math.random()<0.35){
+    const w=EMOJIS[Math.floor(Math.random()*EMOJIS.length)];
+    [0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,3).forEach(i=>all[i]=w);
+  }
+  return all;
+}
+
+function buildGame(){
+  slots=generateSlots();
+  scratched=new Array(6).fill(false);
+  winTriggered=false;
+
+  const topRow=document.getElementById('topRow');
+  topRow.innerHTML='';
+  for(let i=0;i<3;i++){
+    const w=document.createElement('div');
+    w.className='slot-wrap';
+    w.innerHTML=`<div class="slot-label">슬롯 ${i+1}</div><div class="slot-inner" id="emoji-${i}">${slots[i]}</div><canvas class="scratch-layer" id="scratch-${i}"></canvas>`;
+    topRow.appendChild(w);
+  }
+
+  const botRow=document.getElementById('bottomRow');
+  botRow.innerHTML='';
+  for(let i=3;i<5;i++){
+    const w=document.createElement('div');
+    w.className='slot-wrap';
+    w.innerHTML=`<div class="slot-label">슬롯 ${i+1}</div><div class="slot-inner" id="emoji-${i}">${slots[i]}</div><canvas class="scratch-layer" id="scratch-${i}"></canvas>`;
+    botRow.appendChild(w);
+  }
+
+  const bw=document.getElementById('bonusWrap');
+  bw.innerHTML=`<div class="bonus-inner" id="bonusEmoji">${slots[5]}</div>`;
+  const bc=document.createElement('canvas');
+  bc.className='scratch-layer'; bc.id='scratch-5';
+  bw.appendChild(bc);
+
+  document.getElementById('resultMsg').className='result-msg';
+  document.getElementById('resultMsg').textContent='';
+  document.getElementById('progressText').textContent='슬롯을 긁어보세요 (0 / 6)';
+  showCoin(false);
+  for(let i=0;i<6;i++) initCanvas(i);
+}
+
+function initCanvas(idx){
+  const cvs=document.getElementById(`scratch-${idx}`);
+  const isBonus=idx===5;
+  const w=isBonus?90:(cvs.parentElement.offsetWidth||110);
+  const h=isBonus?90:80;
+  cvs.width=w; cvs.height=h;
+  cvs.style.display='';
+
+  const ctx=cvs.getContext('2d');
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle=isBonus?'#9040b0':'#7a7a99';
+  ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#ddd'; ctx.font='11px sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('긁어보세요',w/2,h/2);
+
+  let painting=false;
+  const getPos=e=>{const r=cvs.getBoundingClientRect(),s=e.touches?e.touches[0]:e;return[s.clientX-r.left,s.clientY-r.top];};
+
+  function scratch(e){
+    e.preventDefault();
+    if(!painting||scratched[idx]) return;
+    const[x,y]=getPos(e);
+    ctx.globalCompositeOperation='destination-out';
+    ctx.beginPath(); ctx.arc(x,y,SCRATCH_R,0,Math.PI*2); ctx.fill();
+    const d=ctx.getImageData(0,0,w,h).data;
+    let t=0; for(let i=3;i<d.length;i+=4) if(d[i]<128) t++;
+    if(t/(w*h)>0.58) markRevealed(idx,cvs);
+  }
+
+  cvs.addEventListener('mouseenter',()=>showCoin(true));
+  cvs.addEventListener('mouseleave',()=>{showCoin(false);painting=false;});
+  cvs.addEventListener('mousedown',e=>{painting=true;scratch(e);});
+  cvs.addEventListener('mousemove',scratch);
+  cvs.addEventListener('mouseup',()=>painting=false);
+  cvs.addEventListener('touchstart',e=>{painting=true;scratch(e);},{passive:false});
+  cvs.addEventListener('touchmove',scratch,{passive:false});
+  cvs.addEventListener('touchend',()=>painting=false);
+}
+
+function markRevealed(idx,cvs){
+  if(scratched[idx]) return;
+  scratched[idx]=true;
+  cvs.style.display='none';
+  showCoin(false);
+  const count=scratched.filter(Boolean).length;
+  document.getElementById('progressText').textContent=`긁은 슬롯: ${count} / 6`;
+  checkRealtimeWin();
+  if(count===6&&!winTriggered) showLose();
+}
+
+function checkRealtimeWin(){
+  if(winTriggered) return;
+  const counts={};
+  for(let i=0;i<6;i++){
+    if(scratched[i]){
+      const e=slots[i];
+      counts[e]=(counts[e]||0)+1;
+      if(counts[e]>=3){winTriggered=true;highlightMatched(e);showWin();return;}
+    }
+  }
+}
+
+function highlightMatched(emoji){
+  for(let i=0;i<5;i++) if(scratched[i]&&slots[i]===emoji) document.getElementById(`emoji-${i}`).classList.add('matched');
+  if(scratched[5]&&slots[5]===emoji) document.getElementById('bonusEmoji').classList.add('matched');
+}
+function showWin(){const m=document.getElementById('resultMsg');m.className='result-msg win';m.textContent='🎉 축하합니다! 당첨되었습니다! 🎉';startFireworks();}
+function showLose(){const m=document.getElementById('resultMsg');m.className='result-msg lose';m.textContent='😢 아쉽네요, 다음 기회에!';}
+function revealAll(){
+  for(let i=0;i<6;i++) if(!scratched[i]){document.getElementById(`scratch-${i}`).style.display='none';scratched[i]=true;}
+  document.getElementById('progressText').textContent='긁은 슬롯: 6 / 6';
+  checkRealtimeWin();
+  if(!winTriggered) showLose();
+}
+function resetGame(){stopFireworks();buildGame();}
+
+const fw=document.getElementById('fireworks'),fwCtx=fw.getContext('2d');
+const COLORS=['#ffd700','#ff4444','#44ff88','#4488ff','#ff44ff','#ffaa00','#00ffcc','#ffffff'];
+function startFireworks(){
+  fwRunning=true;particles=[];fw.width=window.innerWidth;fw.height=window.innerHeight;fw.style.display='block';
+  function burst(){
+    if(!fwRunning) return;
+    const x=Math.random()*fw.width,y=Math.random()*fw.height*.65+30,c=COLORS[Math.floor(Math.random()*COLORS.length)],n=80;
+    for(let i=0;i<n;i++){const a=(Math.PI*2/n)*i,s=Math.random()*7+2;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,color:c,alpha:1,r:Math.random()*3+1});}
+    setTimeout(burst,280);
+  }
+  burst();
+  function animate(){
+    fwCtx.clearRect(0,0,fw.width,fw.height);
+    for(const p of particles){p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.vx*=.99;p.alpha-=.015;if(p.alpha<=0)continue;fwCtx.globalAlpha=p.alpha;fwCtx.beginPath();fwCtx.arc(p.x,p.y,p.r,0,Math.PI*2);fwCtx.fillStyle=p.color;fwCtx.fill();}
+    fwCtx.globalAlpha=1;particles=particles.filter(p=>p.alpha>0);
+    if(fwRunning) fwAnim=requestAnimationFrame(animate);
+  }
+  animate();
+  setTimeout(()=>{if(fwRunning)stopFireworks();},8000);
+}
+function stopFireworks(){
+  fwRunning=false;if(fwAnim)cancelAnimationFrame(fwAnim);fwCtx.clearRect(0,0,fw.width,fw.height);fw.style.display='none';particles=[];
+}
+
+buildGame();
+</script>
